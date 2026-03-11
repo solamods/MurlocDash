@@ -1,0 +1,17 @@
+## Interface: 110207, 120000
+## Title: Murloc Dash
+## Notes: An infinite runner minigame featuring Khadgar and Thrall
+## Author: YourNameHere
+## Version: 0.1.0-alpha
+## SavedVariables: MurlocDashDB
+
+core\constants.lua
+core\utils.lua
+core\animation.lua
+core\physics.lua
+game\character.lua
+game\ground.lua
+ui\hud.lua
+ui\menu.lua
+game\game.lua
+MurlocDash.lua
