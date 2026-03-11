@@ -13,15 +13,32 @@ local Anim = MD.Animation
 local C    = MD.Const
 
 -------------------------------------------------------------------------------
--- Placeholder color tables per state (replaces real sprite frames for now)
+-- Texture path prefix for character sprites
+-------------------------------------------------------------------------------
+local TEX_PATH = "Interface\\AddOns\\MurlocDash\\textures\\"
+
+-------------------------------------------------------------------------------
+-- Per-state texture lists (frame 1, frame 2, etc.)
+-- Characters without real sprites fall back to colour tinting.
+-------------------------------------------------------------------------------
+local STATE_TEXTURES = {
+    murloc = {
+        run  = { TEX_PATH .. "murlocrun01", TEX_PATH .. "murlocrun02" },
+        idle = { TEX_PATH .. "murlocrun01" },
+        jump = { TEX_PATH .. "murlocrun01" },
+    },
+}
+
+-------------------------------------------------------------------------------
+-- Fallback color tables for characters without real sprites
 -- Format: { r, g, b }
 -------------------------------------------------------------------------------
 local STATE_COLORS = {
     idle  = { r=1.0, g=1.0, b=1.0 },
-    run   = { r=0.9, g=0.9, b=0.9 },   -- slight flicker on run frames
-    run2  = { r=0.7, g=0.7, b=0.7 },   -- second run frame (darker)
-    jump  = { r=1.0, g=1.0, b=0.4 },   -- yellow tint = airborne
-    death = { r=1.0, g=0.2, b=0.2 },   -- red tint = dead
+    run   = { r=0.9, g=0.9, b=0.9 },
+    run2  = { r=0.7, g=0.7, b=0.7 },
+    jump  = { r=1.0, g=1.0, b=0.4 },
+    death = { r=1.0, g=0.2, b=0.2 },
 }
 
 -------------------------------------------------------------------------------
@@ -40,16 +57,24 @@ local STATE_COLORS = {
 --- Create a new Animator bound to a texture region.
 ---@param texture   table   WoW Texture object
 ---@param charColor table   { r, g, b } base character colour
+---@param charKey   string  character key (e.g. "murloc") for sprite lookup
 ---@return Animator
-function Anim.New(texture, charColor)
+function Anim.New(texture, charColor, charKey)
     local self = {
         texture   = texture,
         charColor = charColor,
+        charKey   = charKey,
+        useSprite = STATE_TEXTURES[charKey] ~= nil,
         state     = "idle",
         frame     = 1,
         timer     = 0,
         interval  = C.ANIM_RUN_INTERVAL,
     }
+    -- Apply the initial sprite texture if available
+    if self.useSprite then
+        texture:SetTexture(STATE_TEXTURES[charKey].idle[1])
+        texture:SetVertexColor(1, 1, 1, 1)
+    end
     return self
 end
 
@@ -86,17 +111,32 @@ function Anim.Update(animator, elapsed)
 end
 
 --- Internal: apply the visual for the current state + frame.
---- PLACEHOLDER: tints the box. Replace with SetTexCoord() for real sprites.
 ---@param animator Animator
 function Anim._ApplyFrame(animator)
-    local tex = animator.texture
-    local cc  = animator.charColor   -- base character colour
-    local sc                          -- state colour modifier
-
+    local tex   = animator.texture
     local state = animator.state
     local frame = animator.frame
 
-    -- Pick state colour
+    -- ── Real sprite path ────────────────────────────────────────────────
+    if animator.useSprite then
+        local charFrames = STATE_TEXTURES[animator.charKey]
+        local stateFrames = charFrames[state] or charFrames.idle
+        local idx = ((frame - 1) % #stateFrames) + 1
+        tex:SetTexture(stateFrames[idx])
+
+        -- Tint red on death, otherwise neutral
+        if state == "death" then
+            tex:SetVertexColor(1.0, 0.2, 0.2, 1.0)
+        else
+            tex:SetVertexColor(1, 1, 1, 1)
+        end
+        return
+    end
+
+    -- ── Fallback: colour-tinted placeholder box ─────────────────────────
+    local cc = animator.charColor
+    local sc
+
     if state == "run" then
         sc = (frame == 1) and STATE_COLORS.run or STATE_COLORS.run2
     elseif state == "jump" then
@@ -107,23 +147,5 @@ function Anim._ApplyFrame(animator)
         sc = STATE_COLORS.idle
     end
 
-    -- Blend character base colour with state modifier
-    local r = cc.r * sc.r
-    local g = cc.g * sc.g
-    local b = cc.b * sc.b
-    tex:SetVertexColor(r, g, b, 1.0)
-
-    -- ── SPRITE INTEGRATION POINT ──────────────────────────────────────────
-    -- When real textures are ready, replace the SetVertexColor call above
-    -- with something like:
-    --
-    --   local cols   = 4          -- total columns in the spritesheet
-    --   local col    = frameIndex -- 0-based column for this anim frame
-    --   local left   = col / cols
-    --   local right  = (col + 1) / cols
-    --   tex:SetTexCoord(left, right, 0, 1)
-    --
-    -- And set the texture once at character creation:
-    --   tex:SetTexture("Interface\\AddOns\\MurlocDash\\textures\\murloc.tga")
-    -- ──────────────────────────────────────────────────────────────────────
+    tex:SetVertexColor(cc.r * sc.r, cc.g * sc.g, cc.b * sc.b, 1.0)
 end

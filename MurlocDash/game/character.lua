@@ -61,9 +61,11 @@ function Char.Create(canvas, charKey)
     MD.Log("Char frame created. Size:", C.CHAR_WIDTH, "x", C.CHAR_HEIGHT,
            "| Anchor X:", C.CHAR_START_X, "Y:", C.GROUND_HEIGHT)
 
-    -- ── Texture (placeholder coloured box) ───────────────────────────────
+    -- ── Texture ──────────────────────────────────────────────────────────
     local tex = f:CreateTexture(nil, "ARTWORK")
     tex:SetAllPoints(f)
+    -- Animator.New will set the real texture if sprites exist for this char;
+    -- otherwise fall back to a coloured box.
     tex:SetColorTexture(def.color.r, def.color.g, def.color.b, 1.0)
 
     -- ── Label (debug: shows character name) ──────────────────────────────
@@ -78,7 +80,7 @@ function Char.Create(canvas, charKey)
         def      = def,
         frame    = f,
         texture  = tex,
-        animator = Anim.New(tex, def.color),
+        animator = Anim.New(tex, def.color, charKey),
         phys     = Phys.NewState(def),
         alive    = true,
         canvas   = canvas,
